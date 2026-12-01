@@ -18,6 +18,7 @@ export default function Dashboard() {
     description: "",
     price: "",
     stock: "",
+    category: "Washing Powders",
     image: null,
   });
 
@@ -129,6 +130,7 @@ export default function Dashboard() {
     formData.append("description", newProduct.description);
     formData.append("price", newProduct.price);
     formData.append("stock", newProduct.stock);
+    formData.append("category", newProduct.category);
     if (newProduct.image) {
       formData.append("image", newProduct.image);
     }
@@ -144,7 +146,7 @@ export default function Dashboard() {
       if (res.ok) {
         alert("Chemical added successfully!");
         setIsModalOpen(false);
-        setNewProduct({ name: "", description: "", price: "", stock: "", image: null });
+        setNewProduct({ name: "", description: "", price: "", stock: "", category: "Washing Powders", image: null });
         fetchProducts();
       } else {
         let detail = "";
@@ -296,6 +298,7 @@ export default function Dashboard() {
                 <thead>
                   <tr className="border-b border-slate-200 text-[#334155] text-xs uppercase tracking-wider">
                     <th className="pb-3">Chemical Name</th>
+                    <th className="pb-3">Category</th>
                     <th className="pb-3">Stock</th>
                     <th className="pb-3">Price (PKR)</th>
                     <th className="pb-3">Status</th>
@@ -306,6 +309,7 @@ export default function Dashboard() {
                   {products.map((p) => (
                     <tr key={p.id}>
                       <td className="py-4 font-semibold text-[#0d1c2f]">{p.name}</td>
+                      <td className="py-4 text-[#334155]">{p.category || "Other"}</td>
                       <td className="py-4 text-[#334155]">{p.stock}</td>
                       <td className="py-4 text-[#334155]">Rs. {p.price}</td>
                       <td className="py-4">
@@ -457,6 +461,19 @@ export default function Dashboard() {
                     onChange={(e) => setNewProduct({ ...newProduct, stock: e.target.value })}
                   />
                 </div>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-[#334155] block mb-1.5">Category</label>
+                <select
+                  value={newProduct.category}
+                  onChange={(e) => setNewProduct({ ...newProduct, category: e.target.value })}
+                  className="w-full bg-white border border-slate-200 rounded-lg p-2.5 text-sm text-[#0d1c2f]"
+                >
+                  <option value="Washing Powders">Washing Powders</option>
+                  <option value="Cleaners">Cleaners</option>
+                  <option value="Raw Chemicals">Raw Chemicals</option>
+                  <option value="Other">Other</option>
+                </select>
               </div>
               <div>
                 <label className="text-xs font-semibold text-[#334155] block mb-1.5">Image File</label>

@@ -61,7 +61,10 @@ export default function Storefront() {
     fetchProducts();
   }, []);
 
-  const categories = ["All", "Washing Powders", "Raw Chemicals", "Cleaners"];
+  // Categories products se banti hain, is liye khali category ka button nahi dikhta
+  const categories = ["All", ...Array.from(new Set(products.map((p) => p.category || "Other")))];
+  const visibleProducts =
+    activeCategory === "All" ? products : products.filter((p) => (p.category || "Other") === activeCategory);
 
   return (
     <div className="min-h-screen bg-[#f8f9ff] flex flex-col font-sans">
@@ -262,7 +265,7 @@ export default function Storefront() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {products.map((product) => (
+            {visibleProducts.map((product) => (
               <div
                 key={product.id}
                 className="bg-white rounded-2xl border border-slate-200 overflow-hidden hover:brand-shadow-lg transition-shadow duration-200 flex flex-col"
