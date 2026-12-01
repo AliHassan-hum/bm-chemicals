@@ -8,6 +8,7 @@ class ProductCreate(BaseModel):
     description: Optional[str] = None
     price: float
     stock: int
+    category: Optional[str] = None
 
 # Product response (jab database se wapis product ka data milega)
 class ProductResponse(ProductCreate):

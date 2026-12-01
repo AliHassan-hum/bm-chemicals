@@ -30,19 +30,33 @@ from email_utils import send_password_reset_email
 import cloudinary
 import cloudinary.uploader
 
-CLOUDINARY_ENABLED = all(
-    os.getenv(k) for k in ("CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET")
+# Do tareeqe support hain:
+#  1) Sirf ek variable CLOUDINARY_URL (cloudinary://API_KEY:API_SECRET@CLOUD_NAME), jo
+#     Cloudinary dashboard se ek click mein copy hota hai (SDK isay khud padh leta hai), ya
+#  2) Teen alag variables: CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET
+CLOUDINARY_URL_SET = bool(os.getenv("CLOUDINARY_URL", "").strip())
+CLOUDINARY_KEYS_SET = all(
+    (os.getenv(k) or "").strip()
+    for k in ("CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET")
 )
-if CLOUDINARY_ENABLED:
+CLOUDINARY_ENABLED = CLOUDINARY_URL_SET or CLOUDINARY_KEYS_SET
+
+if CLOUDINARY_KEYS_SET and not CLOUDINARY_URL_SET:
     cloudinary.config(
-        cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME"),
-        api_key=os.getenv("CLOUDINARY_API_KEY"),
-        api_secret=os.getenv("CLOUDINARY_API_SECRET"),
+        cloud_name=os.getenv("CLOUDINARY_CLOUD_NAME").strip(),
+        api_key=os.getenv("CLOUDINARY_API_KEY").strip(),
+        api_secret=os.getenv("CLOUDINARY_API_SECRET").strip(),
         secure=True,
     )
 
+# Cloud name secret nahi hota; debugging ke liye log mein dikhate hain (repr se space/case bhi dikhta hai)
+print(f"[cloudinary] enabled={CLOUDINARY_ENABLED}, cloud_name={cloudinary.config().cloud_name!r}")
+
 # LangGraph Qurandazi Router Import
 from api.qurandazi import router as qurandazi_router
+
+
+ALLOWED_CATEGORIES = ["Washing Powders", "Cleaners", "Raw Chemicals", "Other"]
 
 
 # Lifespan Context Manager
@@ -53,6 +67,14 @@ async def lifespan(app: FastAPI):
         Base.metadata.create_all(bind=engine)
     except Exception as e:
         print(f"Database table creation skipped on Vercel: {e}")
+
+    # 1b. Purane products table mein category column nahi hota (create_all naye column nahi jodta)
+    try:
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS category VARCHAR DEFAULT 'Other'"))
+    except Exception as e:
+        print(f"Category column migration skipped: {e}")
 
     # 2. Safe Directory Creation
     try:
@@ -119,10 +141,15 @@ async def create_product(
     description: str = Form(None),
     price: float = Form(...),
     stock: int = Form(...),
+    category: str = Form("Other"),
     image: UploadFile = File(...),
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(verify_admin)
 ):
+    category = (category or "Other").strip()
+    if category not in ALLOWED_CATEGORIES:
+        raise HTTPException(status_code=400, detail=f"Category in mein se ek honi chahiye: {', '.join(ALLOWED_CATEGORIES)}")
+
     if not (image.content_type or "").startswith("image/"):
         raise HTTPException(status_code=400, detail="Sirf image file upload karein (jpg, png, webp).")
 
@@ -137,7 +164,7 @@ async def create_product(
             )
             image_url_path = upload["secure_url"]
         except Exception as e:
-            print(f"[create_product] Cloudinary upload failed: {e}")
+            print(f"[create_product] Cloudinary upload failed: {e} (cloud_name used: {cloudinary.config().cloud_name!r})")
             raise HTTPException(status_code=502, detail="Image upload failed. Please try again.")
     else:
         # Fallback (Cloudinary set nahi): local/tmp folder, jo serverless par permanent nahi hota
@@ -155,6 +182,7 @@ async def create_product(
         description=description,
         price=price,
         stock=stock,
+        category=category,
         image_url=image_url_path
     )
 
@@ -182,6 +210,10 @@ def update_product(
     db_product.description = updated_product.description
     db_product.price = updated_product.price
     db_product.stock = updated_product.stock
+    if updated_product.category:
+        if updated_product.category not in ALLOWED_CATEGORIES:
+            raise HTTPException(status_code=400, detail="Invalid category")
+        db_product.category = updated_product.category
 
     db.commit()
     db.refresh(db_product)

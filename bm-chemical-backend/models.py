@@ -24,6 +24,7 @@ class Product(Base):
     price = Column(Float, nullable=False)
     stock = Column(Integer, default=0)
     image_url = Column(String, nullable=True)
+    category = Column(String, default="Other", server_default="Other")
 
 
 # === 3. USER MODEL ===
