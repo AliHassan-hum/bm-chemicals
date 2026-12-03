@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import DrawPanel from "@/components/DrawPanel";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -242,6 +243,19 @@ export default function Dashboard() {
                 Clients
               </button>
             )}
+
+            {isAdmin && (
+              <button
+                onClick={() => setActiveTab("draw")}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-medium text-sm transition-colors ${
+                  activeTab === "draw"
+                    ? "bg-[#0056b3] text-white"
+                    : "text-[#334155] hover:bg-slate-50"
+                }`}
+              >
+                Lucky Draw
+              </button>
+            )}
           </nav>
         </div>
 
@@ -261,6 +275,7 @@ export default function Dashboard() {
             {activeTab === "products" && "Product Catalog Management"}
             {activeTab === "orders" && "Customer Orders"}
             {activeTab === "clients" && "Client Directory"}
+            {activeTab === "draw" && "Lucky Draw & Tokens"}
           </h1>
 
           {isAdmin && (
@@ -405,6 +420,8 @@ export default function Dashboard() {
             )}
           </div>
         )}
+
+        {activeTab === "draw" && isAdmin && <DrawPanel />}
 
         {activeTab === "clients" && isAdmin && (
           <div className="bg-white border border-slate-200 rounded-2xl brand-shadow p-6 text-center py-12">
