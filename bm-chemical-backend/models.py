@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime
+from sqlalchemy import Column, Integer, String, Float, Boolean, ForeignKey, DateTime, Text
 from sqlalchemy.orm import relationship
 from database import Base
 
@@ -64,6 +64,9 @@ class Token(Base):
     order_id = Column(Integer, ForeignKey("orders.id"), nullable=True)
     is_claimed = Column(Boolean, default=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    # Physical (market packet) tokens ke liye: claim karne wale ki details
+    customer_name = Column(String, nullable=True)
+    phone_number = Column(String, nullable=True)
 
     order = relationship("Order", back_populates="token")
 
@@ -78,3 +81,18 @@ class PasswordResetToken(Base):
     expires_at = Column(DateTime, nullable=False)
     used = Column(Boolean, default=False)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+
+# === 6. QURANDAZI DRAW MODEL ===
+class Draw(Base):
+    __tablename__ = "draws"
+
+    id = Column(Integer, primary_key=True, index=True)
+    # PENDING_ADMIN_APPROVAL -> WINNER_ANNOUNCED ya DRAW_REJECTED_BY_ADMIN
+    status = Column(String, default="PENDING_ADMIN_APPROVAL", index=True)
+    candidate_token = Column(String, nullable=False)
+    pool_size = Column(Integer, default=0)
+    pool_snapshot = Column(Text, nullable=True)  # draw ke waqt eligible tokens ki JSON list (audit ke liye)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    decided_at = Column(DateTime, nullable=True)
+    decided_by = Column(String, nullable=True)

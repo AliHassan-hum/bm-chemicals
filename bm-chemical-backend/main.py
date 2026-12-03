@@ -1,4 +1,5 @@
 import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import List
@@ -75,6 +76,15 @@ async def lifespan(app: FastAPI):
             conn.execute(text("ALTER TABLE products ADD COLUMN IF NOT EXISTS category VARCHAR DEFAULT 'Other'"))
     except Exception as e:
         print(f"Category column migration skipped: {e}")
+
+    # 1c. tokens table mein physical-token ki details ke columns
+    try:
+        from sqlalchemy import text
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE tokens ADD COLUMN IF NOT EXISTS customer_name VARCHAR"))
+            conn.execute(text("ALTER TABLE tokens ADD COLUMN IF NOT EXISTS phone_number VARCHAR"))
+    except Exception as e:
+        print(f"Token columns migration skipped: {e}")
 
     # 2. Safe Directory Creation
     try:
@@ -447,8 +457,37 @@ class TokenSubmitRequest(BaseModel):
     phone_number: str
 
 @app.post("/tokens/submit")
-async def submit_physical_token(data: TokenSubmitRequest, db: Session = Depends(get_db)):
-    return {"message": "Token registered successfully for Lucky Draw!"}
+def submit_physical_token(data: TokenSubmitRequest, db: Session = Depends(get_db)):
+    """Market packet ka token claim karna: code pehle se admin ne generate kiya hua hona chahiye."""
+    code = (data.token_code or "").strip().upper()
+    name = (data.customer_name or "").strip()
+    phone = re.sub(r"[\s-]", "", data.phone_number or "")
+
+    if not code or not name:
+        raise HTTPException(status_code=400, detail="Token code aur naam zaroori hain.")
+    if not re.fullmatch(r"\+?\d{10,15}", phone):
+        raise HTTPException(status_code=400, detail="Sahi phone number likhein (jaise 03001234567).")
+
+    # with_for_update: do log ek hi waqt mein ek code claim na kar saken
+    token = (
+        db.query(models.Token)
+        .filter(models.Token.token_code == code)
+        .with_for_update()
+        .first()
+    )
+    if token is None:
+        raise HTTPException(status_code=404, detail="Ye token code galat hai. Packet par likha code dobara check karein.")
+    if token.token_type != "PHYSICAL":
+        raise HTTPException(status_code=400, detail="Ye code online order ka hai, market packet ka nahi.")
+    if token.is_claimed:
+        raise HTTPException(status_code=400, detail="Ye token pehle hi use ho chuka hai.")
+
+    token.is_claimed = True
+    token.customer_name = name
+    token.phone_number = phone
+    db.commit()
+
+    return {"message": "Token registered successfully for Lucky Draw!", "token_code": token.token_code}
 
 @app.get("/tokens/my-tokens")
 def get_my_tokens(
