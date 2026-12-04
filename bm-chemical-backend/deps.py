@@ -1,3 +1,4 @@
+import os
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
@@ -7,8 +8,16 @@ import models
 from database import SessionLocal
 
 # Security Configurations
-SECRET_KEY = "SUPER_SECRET_KEY_KALA_TEL_123"
-ALGORITHM = "HS256"
+# SECRET_KEY code mein nahi, environment variable mein rehti hai (GitHub par leak na ho).
+SECRET_KEY = (os.getenv("SECRET_KEY") or "").strip()
+if not SECRET_KEY:
+    if os.environ.get("VERCEL"):
+        raise RuntimeError(
+            "SECRET_KEY environment variable set nahi hai. "
+            "Vercel > Settings > Environment Variables mein SECRET_KEY add karein."
+        )
+    SECRET_KEY = "dev-only-insecure-key"  # sirf local development ke liye
+ALGORITHM = (os.getenv("ALGORITHM") or "HS256").strip()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/login")
 
