@@ -63,6 +63,9 @@ export default function Storefront() {
 
   // Categories products se banti hain, is liye khali category ka button nahi dikhta
   const categories = ["All", ...Array.from(new Set(products.map((p) => p.category || "Other")))];
+  const heroProducts = products
+    .filter((p) => p.image_url && p.image_url.startsWith("http"))
+    .slice(0, 4);
   const visibleProducts =
     activeCategory === "All" ? products : products.filter((p) => (p.category || "Other") === activeCategory);
 
@@ -130,11 +133,33 @@ export default function Storefront() {
           </div>
 
           <div className="relative">
-            <div className="aspect-[4/3] rounded-2xl bg-gradient-to-br from-[#0056b3] to-[#003f87] flex items-center justify-center overflow-hidden brand-shadow-lg">
-              <svg className="w-32 h-32 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 3v6l-6 10a1 1 0 001 1.5h16a1 1 0 001-1.5L15 9V3M9 3h6M9 14h6" />
-              </svg>
-            </div>
+            {heroProducts.length > 0 ? (
+              <div className="aspect-[4/3] rounded-2xl bg-gradient-to-br from-[#eff4ff] to-[#d6e6ff] border border-slate-200 p-4 sm:p-5 overflow-hidden brand-shadow-lg">
+                <div className={`grid gap-3 sm:gap-4 h-full ${heroProducts.length === 1 ? "grid-cols-1" : "grid-cols-2"} ${heroProducts.length > 2 ? "grid-rows-2" : ""}`}>
+                  {heroProducts.map((p) => (
+                    <a
+                      key={p.id}
+                      href="#products"
+                      className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col min-h-0 hover:brand-shadow-lg transition-shadow"
+                    >
+                      <div className="relative flex-grow min-h-0 bg-[#f8f9ff] overflow-hidden">
+                        <img src={getImageSrc(p.image_url)} alt={p.name} className="absolute inset-0 h-full w-full object-contain" />
+                      </div>
+                      <div className="px-3 py-2 flex items-center justify-between gap-2">
+                        <span className="text-[11px] sm:text-xs font-semibold text-[#0d1c2f] truncate">{p.name}</span>
+                        <span className="text-[11px] sm:text-xs font-bold text-[#0056b3] shrink-0">Rs. {p.price}</span>
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className={`aspect-[4/3] rounded-2xl bg-gradient-to-br from-[#0056b3] to-[#003f87] flex items-center justify-center overflow-hidden brand-shadow-lg ${loading ? "animate-pulse" : ""}`}>
+                <svg className="w-32 h-32 text-white/20" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="1">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 3v6l-6 10a1 1 0 001 1.5h16a1 1 0 001-1.5L15 9V3M9 3h6M9 14h6" />
+                </svg>
+              </div>
+            )}
             <div className="absolute -bottom-5 -left-5 bg-white rounded-xl border border-slate-200 px-4 py-3 flex items-center gap-2 brand-shadow-lg">
               <svg className="w-4 h-4 text-[#0056b3]" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
