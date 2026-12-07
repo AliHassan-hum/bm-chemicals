@@ -82,10 +82,10 @@ export default function Storefront() {
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                ISO 9001:2015 Certified
+                Lucky Draw on Every Order
               </span>
               <span className="inline-flex items-center gap-1.5 bg-[#eff4ff] text-[#334155] px-3 py-1.5 rounded-full text-xs font-semibold">
-                Industrial Grade
+                Online Ordering
               </span>
             </div>
 
@@ -118,16 +118,16 @@ export default function Storefront() {
 
             <div className="mt-14 pt-8 border-t border-slate-200 grid grid-cols-3 gap-6">
               <div>
-                <p className="text-2xl font-bold text-[#0056b3]">99.9%</p>
-                <p className="text-xs text-[#334155] mt-1">Efficacy Rate</p>
+                <p className="text-2xl font-bold text-[#0056b3]">{products.length || "-"}</p>
+                <p className="text-xs text-[#334155] mt-1">Products Available</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-[#0056b3]">50+</p>
-                <p className="text-xs text-[#334155] mt-1">Cities Served</p>
+                <p className="text-2xl font-bold text-[#0056b3]">{Math.max(categories.length - 1, 0) || "-"}</p>
+                <p className="text-xs text-[#334155] mt-1">Product Categories</p>
               </div>
               <div>
-                <p className="text-2xl font-bold text-[#0056b3]">24/7</p>
-                <p className="text-xs text-[#334155] mt-1">Customer Support</p>
+                <p className="text-2xl font-bold text-[#0056b3]">1</p>
+                <p className="text-xs text-[#334155] mt-1">Lucky-Draw Token per Order</p>
               </div>
             </div>
           </div>
@@ -164,7 +164,7 @@ export default function Storefront() {
               <svg className="w-4 h-4 text-[#0056b3]" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
               </svg>
-              <span className="text-xs font-semibold text-[#0d1c2f]">Sustainable Formula</span>
+              <span className="text-xs font-semibold text-[#0d1c2f]">Qurandazi Lucky Draw</span>
             </div>
           </div>
         </div>
