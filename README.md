@@ -13,6 +13,7 @@ A full-stack web platform for selling washing powders, detergents and cleaning c
 - "My Orders" page with live status and a printable invoice
 - Forgot / reset password through an emailed one-time link
 - Token Entry page to claim a token printed on a physical packet
+- AI shopping assistant (chat widget) that answers from the live product list and the site's real rules
 
 **Admin**
 - Add and delete products with image upload and categories
@@ -37,6 +38,7 @@ A full-stack web platform for selling washing powders, detergents and cleaning c
 | Database | PostgreSQL on Neon (SQLite fallback for local development) |
 | Auth | JWT (python-jose), bcrypt |
 | Draw engine | LangGraph |
+| AI assistant | Google Gemini API (free tier, native REST API) |
 | Images | Cloudinary |
 | Email | Gmail SMTP (App Password) |
 | Hosting | Vercel (frontend and backend as separate projects) |
@@ -105,6 +107,7 @@ Full interactive documentation is available at `/docs` on the backend.
 | Products | `GET /products/`, `POST /products/` (admin), `PUT /products/{id}` (admin), `DELETE /products/{id}` (admin) |
 | Orders | `POST /orders/`, `GET /orders/my-orders`, `GET /orders/all` (admin), `PATCH /orders/{id}/status` (admin) |
 | Tokens | `POST /tokens/submit` (claim a packet token), `GET /tokens/my-tokens` |
+| AI assistant | `POST /chat` (public, rate limited) |
 | Lucky draw (admin) | `GET /qurandazi/pool`, `POST /qurandazi/generate-tokens`, `POST /qurandazi/start-draw`, `POST /qurandazi/admin-decision`, `GET /qurandazi/draws` |
 
 ## Project structure
@@ -164,6 +167,9 @@ UPDATE users SET role = 'admin' WHERE email = 'you@example.com';
 | `SMTP_HOST`, `SMTP_PORT` | Mail server, default `smtp.gmail.com` and `587` |
 | `SMTP_USER`, `SMTP_PASSWORD`, `FROM_EMAIL` | Sender account and its Gmail App Password |
 | `FRONTEND_URL` | Base URL used in password-reset links |
+| `LLM_API_KEY` | Enables the AI assistant. Free key from [Google AI Studio](https://aistudio.google.com/apikey). Optional; without it the chat shows that the assistant is unavailable |
+| `CHAT_MODEL` | Optional: Gemini model name. If empty, an available flash model is picked automatically |
+| `CHAT_PER_IP_PER_HOUR`, `CHAT_DAILY_LIMIT` | Optional: questions per IP per hour (20) and site-wide questions per day (300) |
 | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Image storage. Optional; without them images go to a temporary folder |
 
 ## Deployment
@@ -176,9 +182,9 @@ Both services are deployed on Vercel from this one repository, each as its own V
 - Checkout is single-product "Buy Now"; a multi-item cart and a payment gateway are not built yet
 - `POST /tokens/submit` and `POST /forgot-password` are public and have no rate limiting
 - CORS currently allows all origins, and the JWT is kept in `localStorage` (httpOnly cookies would be safer)
-- The "Clients" tab and the homepage AI chat box are UI placeholders
+- The "Clients" tab is a UI placeholder
 - No automated test suite yet
-- Planned: AI support assistant, pagination and search, product editing, order notification emails
+- Planned: pagination and search, product editing, order notification emails
 
 ## Author
 

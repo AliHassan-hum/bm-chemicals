@@ -1,6 +1,6 @@
 // src/app/page.js
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -42,6 +42,49 @@ export default function Storefront() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showChat, setShowChat] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [chatLoading, setChatLoading] = useState(false);
+  const chatEndRef = useRef(null);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages, chatLoading, showChat]);
+
+  const sendChat = async (text) => {
+    const content = (text ?? chatInput).trim();
+    if (!content || chatLoading) return;
+
+    const next = [...chatMessages, { role: "user", content }];
+    setChatMessages(next);
+    setChatInput("");
+    setChatLoading(true);
+
+    // Sirf user/assistant ke aakhri 10 messages bhejte hain (errors nahi)
+    const history = next
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .slice(-10)
+      .map((m) => ({ role: m.role, content: m.content.slice(0, m.role === "user" ? 500 : 2000) }));
+
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setChatMessages((m) => [...m, { role: "assistant", content: data.reply }]);
+      } else {
+        const detail = typeof data.detail === "string" ? data.detail : "Assistant abhi jawab nahi de saka.";
+        setChatMessages((m) => [...m, { role: "error", content: detail }]);
+      }
+    } catch (e) {
+      setChatMessages((m) => [...m, { role: "error", content: "Server se connect nahi ho saka. Dobara try karein." }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
   const [activeCategory, setActiveCategory] = useState("All");
 
   useEffect(() => {
@@ -371,20 +414,69 @@ export default function Storefront() {
 
             <div className="flex-grow p-4 bg-[#f8f9ff] overflow-y-auto space-y-3 text-xs">
               <div className="bg-white text-[#0d1c2f] p-3.5 rounded-xl border border-slate-200 max-w-[88%] leading-relaxed">
-                Hello! I am the BM Chemical AI Assistant. Ask me about chemical formulations, prices, or Qurandazi entries.
+                Hello! I am the BM Chemicals assistant. Ask me about our products, prices or the Qurandazi lucky draw.
               </div>
+
+              {chatMessages.length === 0 && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {["Kaun se products available hain?", "Lucky draw kaise kaam karta hai?", "Token kaise enter karun?"].map((q) => (
+                    <button
+                      key={q}
+                      onClick={() => sendChat(q)}
+                      className="bg-white border border-[#c2c6d4] text-[#0056b3] px-3 py-1.5 rounded-full text-[11px] font-semibold hover:bg-[#eff4ff] transition-colors"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {chatMessages.map((m, i) => (
+                <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                  <div
+                    className={`p-3.5 rounded-xl max-w-[88%] leading-relaxed whitespace-pre-wrap ${
+                      m.role === "user"
+                        ? "bg-[#0056b3] text-white"
+                        : m.role === "error"
+                        ? "bg-red-50 text-red-700 border border-red-200"
+                        : "bg-white text-[#0d1c2f] border border-slate-200"
+                    }`}
+                  >
+                    {m.content}
+                  </div>
+                </div>
+              ))}
+
+              {chatLoading && (
+                <div className="bg-white text-slate-400 p-3.5 rounded-xl border border-slate-200 max-w-[60%]">Typing...</div>
+              )}
+              <div ref={chatEndRef} />
             </div>
 
-            <div className="p-3.5 bg-white border-t border-slate-100 flex gap-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                sendChat();
+              }}
+              className="p-3.5 bg-white border-t border-slate-100 flex gap-2"
+            >
               <input
                 type="text"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+                maxLength={500}
+                disabled={chatLoading}
                 placeholder="Ask about products or draw..."
-                className="flex-grow border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#0056b3]"
+                className="flex-grow border border-slate-200 rounded-lg px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#0056b3] disabled:bg-slate-50"
               />
-              <button className="bg-[#0056b3] text-white px-4 py-2.5 rounded-lg text-xs font-semibold hover:bg-[#003f87] transition-colors">
+              <button
+                type="submit"
+                disabled={chatLoading || !chatInput.trim()}
+                className="bg-[#0056b3] text-white px-4 py-2.5 rounded-lg text-xs font-semibold hover:bg-[#003f87] transition-colors disabled:opacity-50"
+              >
                 Send
               </button>
-            </div>
+            </form>
           </div>
         )}
       </div>

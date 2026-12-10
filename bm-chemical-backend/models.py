@@ -96,3 +96,12 @@ class Draw(Base):
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     decided_at = Column(DateTime, nullable=True)
     decided_by = Column(String, nullable=True)
+
+
+# === 7. CHAT RATE-LIMIT LOG ===
+class ChatLog(Base):
+    __tablename__ = "chat_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    ip = Column(String, index=True)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None), index=True)

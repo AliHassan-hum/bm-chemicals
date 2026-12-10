@@ -55,6 +55,7 @@ print(f"[cloudinary] enabled={CLOUDINARY_ENABLED}, cloud_name={cloudinary.config
 
 # LangGraph Qurandazi Router Import
 from api.qurandazi import router as qurandazi_router
+from api.chat import router as chat_router
 
 
 ALLOWED_CATEGORIES = ["Washing Powders", "Cleaners", "Raw Chemicals", "Other"]
@@ -115,6 +116,7 @@ async def options_handler(full_path: str):
 
 # Qurandazi Router
 app.include_router(qurandazi_router)
+app.include_router(chat_router)
 
 # Static Files Serving setup
 upload_dir = "/tmp/static" if os.environ.get("VERCEL") else "static"
