@@ -2,6 +2,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { addToCart } from "@/lib/cart";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -41,6 +43,8 @@ function ProductImage({ product }) {
 export default function Storefront() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const router = useRouter();
+  const [justAdded, setJustAdded] = useState(null);
   const [showChat, setShowChat] = useState(false);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
@@ -50,6 +54,17 @@ export default function Storefront() {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages, chatLoading, showChat]);
+
+  const handleAddToCart = (product) => {
+    addToCart(product.id, 1, product.stock);
+    setJustAdded(product.id);
+    setTimeout(() => setJustAdded((id) => (id === product.id ? null : id)), 1500);
+  };
+
+  const handleBuyNow = (product) => {
+    addToCart(product.id, 1, product.stock);
+    router.push("/checkout");
+  };
 
   const sendChat = async (text) => {
     const content = (text ?? chatInput).trim();
@@ -353,17 +368,32 @@ export default function Storefront() {
                     {product.description || "High efficiency formulated chemical product."}
                   </p>
 
-                  <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between">
-                    <div>
-                      <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">Price</span>
-                      <span className="text-lg font-bold text-[#0d1c2f]">Rs. {product.price}</span>
+                  <div className="mt-5 pt-4 border-t border-slate-100">
+                    <div className="flex items-end justify-between">
+                      <div>
+                        <span className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider block">Price</span>
+                        <span className="text-lg font-bold text-[#0d1c2f]">Rs. {product.price}</span>
+                      </div>
+                      {product.stock <= 0 && <span className="text-[11px] font-semibold text-red-600">Out of stock</span>}
                     </div>
-                    <Link
-                      href={`/checkout?product=${product.id}`}
-                      className="bg-[#0056b3] hover:bg-[#003f87] text-white px-4 py-2.5 rounded-lg text-xs font-semibold transition-colors"
-                    >
-                      Buy Now
-                    </Link>
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={product.stock <= 0}
+                        onClick={() => handleAddToCart(product)}
+                        className="border border-[#0056b3] text-[#0056b3] hover:bg-[#eff4ff] py-2.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+                      >
+                        {justAdded === product.id ? "Added ✓" : "Add to Cart"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={product.stock <= 0}
+                        onClick={() => handleBuyNow(product)}
+                        className="bg-[#0056b3] hover:bg-[#003f87] text-white py-2.5 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+                      >
+                        Buy Now
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>

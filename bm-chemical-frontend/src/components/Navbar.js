@@ -2,9 +2,22 @@
 "use client";
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { cartCount } from "@/lib/cart";
 
 export default function Navbar() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    const update = () => setCount(cartCount());
+    update();
+    window.addEventListener("cart-updated", update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener("cart-updated", update);
+      window.removeEventListener("storage", update);
+    };
+  }, []);
 
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
@@ -42,6 +55,11 @@ export default function Navbar() {
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
               <path strokeLinecap="round" strokeLinejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
             </svg>
+            {count > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 bg-[#0056b3] text-white text-[10px] min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center font-bold">
+                {count > 99 ? "99+" : count}
+              </span>
+            )}
           </Link>
 
           {isLoggedIn ? (

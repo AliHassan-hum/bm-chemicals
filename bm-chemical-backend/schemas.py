@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import Optional
+from pydantic import BaseModel, Field
+from typing import List, Optional
 from datetime import datetime
 
 # Product create karte waqt jo data chahiye
@@ -48,6 +48,23 @@ class OrderCreate(BaseModel):
     product_id: int
     quantity: int
 
+# Cart checkout: ek order mein kai products
+class OrderItemCreate(BaseModel):
+    product_id: int
+    quantity: int = Field(..., ge=1, le=100)
+
+class CartCheckout(BaseModel):
+    items: List[OrderItemCreate] = Field(..., min_length=1, max_length=20)
+
+class OrderItemResponse(BaseModel):
+    product_id: int
+    product_name: Optional[str] = None
+    quantity: int
+    unit_price: Optional[float] = None
+
+    class Config:
+        from_attributes = True
+
 # Order response jo response mein return hoga (Order ki details ke sath)
 class OrderResponse(BaseModel):
     id: int
@@ -57,6 +74,7 @@ class OrderResponse(BaseModel):
     total_price: float
     status: str
     created_at: datetime
+    items: List[OrderItemResponse] = []
 
     class Config:
         from_attributes = True

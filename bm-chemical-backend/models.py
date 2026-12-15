@@ -50,8 +50,27 @@ class Order(Base):
     status = Column(String, default="pending")
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
 
-    # Relationship to Token
+    # Relationship to Token (ek order = ek lucky-draw token)
     token = relationship("Token", back_populates="order", uselist=False)
+    # Cart orders mein kai products hote hain
+    items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id"), nullable=False, index=True)
+    product_id = Column(Integer, ForeignKey("products.id"), nullable=False)
+    quantity = Column(Integer, default=1)
+    unit_price = Column(Float)  # order ke waqt ki price (baad mein price badle to purana order na badle)
+
+    order = relationship("Order", back_populates="items")
+    product = relationship("Product")
+
+    @property
+    def product_name(self):
+        return self.product.name if self.product else None
 
 
 class Token(Base):

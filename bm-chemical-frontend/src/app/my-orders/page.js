@@ -66,6 +66,16 @@ export default function MyOrdersPage() {
 
   const productLabel = (order) => productNames[order.product_id] || `Product #${order.product_id}`;
 
+  // Cart orders mein kai items hote hain; purane orders mein sirf ek product
+  const orderLines = (order) =>
+    order.items && order.items.length > 0
+      ? order.items.map((i) => ({
+          name: i.product_name || productNames[i.product_id] || `Product #${i.product_id}`,
+          quantity: i.quantity,
+          unit_price: i.unit_price,
+        }))
+      : [{ name: productLabel(order), quantity: order.quantity, unit_price: null }];
+
   const esc = (str) =>
     String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -103,18 +113,22 @@ export default function MyOrdersPage() {
             <thead>
               <tr>
                 <th>Item Description</th>
-                <th>Product ID</th>
                 <th>Quantity</th>
-                <th>Total Price</th>
+                <th>Unit Price</th>
+                <th>Amount</th>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>${esc(productLabel(order))}</td>
-                <td>${order.product_id}</td>
-                <td>${order.quantity}</td>
-                <td>PKR ${order.total_price}</td>
-              </tr>
+              ${orderLines(order)
+                .map(
+                  (l) => `<tr>
+                <td>${esc(l.name)}</td>
+                <td>${l.quantity}</td>
+                <td>${l.unit_price != null ? "PKR " + l.unit_price : "-"}</td>
+                <td>${l.unit_price != null ? "PKR " + l.unit_price * l.quantity : "PKR " + order.total_price}</td>
+              </tr>`
+                )
+                .join("")}
             </tbody>
           </table>
 
@@ -211,10 +225,13 @@ export default function MyOrdersPage() {
                       {order.status || "Pending"}
                     </span>
                   </div>
-                  <p className="text-sm text-[#334155]">
-                    <span className="font-semibold text-[#0d1c2f]">{productLabel(order)}</span> · Quantity:{" "}
-                    <span className="font-semibold text-[#0d1c2f]">{order.quantity}</span>
-                  </p>
+                  <div className="text-sm text-[#334155] space-y-0.5">
+                    {orderLines(order).map((l, idx) => (
+                      <p key={idx}>
+                        <span className="font-semibold text-[#0d1c2f]">{l.name}</span> × {l.quantity}
+                      </p>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-4 text-left md:text-right">

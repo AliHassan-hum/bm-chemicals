@@ -376,7 +376,7 @@ export default function Dashboard() {
                   <thead>
                     <tr className="border-b border-slate-200 text-[#334155] text-xs uppercase">
                       <th className="pb-3">Order ID</th>
-                      <th className="pb-3">Product ID</th>
+                      <th className="pb-3">Items</th>
                       <th className="pb-3">Qty</th>
                       <th className="pb-3">Total Price</th>
                       <th className="pb-3">Phone</th>
@@ -389,7 +389,15 @@ export default function Dashboard() {
                     {orders.map((o) => (
                       <tr key={o.id}>
                         <td className="py-4 font-mono text-[#0056b3] font-semibold">#{o.id}</td>
-                        <td className="py-4 text-[#334155]">{o.product_id}</td>
+                        <td className="py-4 text-[#334155]">
+                          {o.items && o.items.length > 0
+                            ? o.items.map((i, idx) => (
+                                <div key={idx}>
+                                  {i.product_name || `Product #${i.product_id}`} × {i.quantity}
+                                </div>
+                              ))
+                            : `Product #${o.product_id}`}
+                        </td>
                         <td className="py-4 font-semibold text-[#0d1c2f]">{o.quantity}</td>
                         <td className="py-4 text-emerald-700 font-bold">Rs. {o.total_price}</td>
                         <td className="py-4 text-[#334155]">{o.phone || o.contact || "N/A"}</td>

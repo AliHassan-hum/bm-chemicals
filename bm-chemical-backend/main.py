@@ -15,7 +15,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 import models, schemas
 from database import engine
@@ -341,62 +341,129 @@ def reset_password(data: schemas.ResetPasswordRequest, db: Session = Depends(get
 
 # === 3. ORDERS ENDPOINTS ===
 
+def _load_order(db: Session, order_id: int) -> models.Order:
+    """Order ko items aur product ke naam ke saath load karta hai (response ke liye)."""
+    return (
+        db.query(models.Order)
+        .options(selectinload(models.Order.items).selectinload(models.OrderItem.product))
+        .filter(models.Order.id == order_id)
+        .one()
+    )
+
+
+def _place_order(db: Session, user: models.User, requested: list) -> models.Order:
+    """Ek hi transaction mein: stock check, order + items, stock minus, aur 1 lucky-draw token."""
+    merged = {}
+    for pid, qty in requested:  # ek hi product do baar ho to quantity jod do
+        merged[pid] = merged.get(pid, 0) + qty
+    if not merged:
+        raise HTTPException(status_code=400, detail="Cart khali hai.")
+
+    # row lock: do log ek hi waqt mein aakhri stock na khareed saken
+    products = (
+        db.query(models.Product)
+        .filter(models.Product.id.in_(list(merged)))
+        .order_by(models.Product.id)
+        .with_for_update()
+        .all()
+    )
+    by_id = {p.id: p for p in products}
+
+    for pid, qty in merged.items():
+        product = by_id.get(pid)
+        if not product:
+            raise HTTPException(status_code=404, detail="Cart ka ek product ab maujood nahi hai.")
+        if (product.stock or 0) < qty:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Stock kam hai! '{product.name}' ke sirf {product.stock or 0} items available hain.",
+            )
+
+    total = sum(by_id[pid].price * qty for pid, qty in merged.items())
+    first_pid = next(iter(merged))
+    order = models.Order(
+        user_id=user.id,
+        product_id=first_pid,                # purani screens ke liye (pehla product)
+        quantity=sum(merged.values()),       # kul quantity
+        total_price=total,
+        status="pending",
+    )
+    db.add(order)
+    db.flush()
+
+    for pid, qty in merged.items():
+        db.add(models.OrderItem(order_id=order.id, product_id=pid, quantity=qty, unit_price=by_id[pid].price))
+        by_id[pid].stock -= qty
+
+    db.add(models.Token(
+        token_code=f"BM-ONLINE-{uuid.uuid4().hex[:8].upper()}",
+        token_type="ONLINE",
+        user_id=user.id,
+        order_id=order.id,
+        is_claimed=True,
+    ))
+    db.commit()
+    return _load_order(db, order.id)
+
+
+def _restore_stock(db: Session, order: models.Order) -> None:
+    """Order cancel hone par stock wapas (cart orders mein har item ka)."""
+    if order.items:
+        for item in order.items:
+            product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
+            if product:
+                product.stock += item.quantity
+    else:  # purane single-product orders
+        product = db.query(models.Product).filter(models.Product.id == order.product_id).first()
+        if product:
+            product.stock += order.quantity
+
+
 @app.post("/orders/", response_model=schemas.OrderResponse, status_code=status.HTTP_201_CREATED)
 def place_order(
     order_data: schemas.OrderCreate,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    product = db.query(models.Product).filter(models.Product.id == order_data.product_id).first()
-    if not product:
-        raise HTTPException(status_code=404, detail="Product nahi mila!")
+    if order_data.quantity < 1:
+        raise HTTPException(status_code=400, detail="Quantity kam az kam 1 honi chahiye.")
+    return _place_order(db, current_user, [(order_data.product_id, order_data.quantity)])
 
-    if product.stock < order_data.quantity:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Stock kam hai! Sirf {product.stock} items available hain."
-        )
 
-    total = product.price * order_data.quantity
-    product.stock -= order_data.quantity
+@app.post("/orders/checkout", response_model=schemas.OrderResponse, status_code=status.HTTP_201_CREATED)
+def checkout_cart(
+    data: schemas.CartCheckout,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    return _place_order(db, current_user, [(i.product_id, i.quantity) for i in data.items])
 
-    new_order = models.Order(
-        user_id=current_user.id,
-        product_id=order_data.product_id,
-        quantity=order_data.quantity,
-        total_price=total,
-        status="pending"
-    )
-    db.add(new_order)
-    db.commit()
-    db.refresh(new_order)
-
-    generated_token_code = f"BM-ONLINE-{uuid.uuid4().hex[:8].upper()}"
-    new_token = models.Token(
-        token_code=generated_token_code,
-        token_type="ONLINE",
-        user_id=current_user.id,
-        order_id=new_order.id,
-        is_claimed=True
-    )
-    db.add(new_token)
-    db.commit()
-
-    return new_order
 
 @app.get("/orders/my-orders", response_model=List[schemas.OrderResponse])
 def get_my_orders(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user)
 ):
-    return db.query(models.Order).filter(models.Order.user_id == current_user.id).all()
+    return (
+        db.query(models.Order)
+        .options(selectinload(models.Order.items).selectinload(models.OrderItem.product))
+        .filter(models.Order.user_id == current_user.id)
+        .order_by(models.Order.id.desc())
+        .all()
+    )
+
 
 @app.get("/orders/all", response_model=List[schemas.OrderResponse])
 def get_all_orders(
     db: Session = Depends(get_db),
     current_admin: models.User = Depends(verify_admin)
 ):
-    return db.query(models.Order).all()
+    return (
+        db.query(models.Order)
+        .options(selectinload(models.Order.items).selectinload(models.OrderItem.product))
+        .order_by(models.Order.id.desc())
+        .all()
+    )
 
 @app.patch("/orders/{order_id}/status", response_model=schemas.OrderResponse)
 def update_order_status_patch(
@@ -415,14 +482,11 @@ def update_order_status_patch(
         raise HTTPException(status_code=400, detail="Invalid status!")
 
     if status_update == "cancelled" and db_order.status != "cancelled":
-        product = db.query(models.Product).filter(models.Product.id == db_order.product_id).first()
-        if product:
-            product.stock += db_order.quantity
+        _restore_stock(db, db_order)
 
     db_order.status = status_update
     db.commit()
-    db.refresh(db_order)
-    return db_order
+    return _load_order(db, db_order.id)
 
 @app.put("/orders/{order_id}", response_model=schemas.OrderResponse)
 def update_order_status(
@@ -441,14 +505,11 @@ def update_order_status(
         raise HTTPException(status_code=400, detail="Invalid status!")
 
     if status_update == "cancelled" and db_order.status != "cancelled":
-        product = db.query(models.Product).filter(models.Product.id == db_order.product_id).first()
-        if product:
-            product.stock += db_order.quantity
+        _restore_stock(db, db_order)
 
     db_order.status = status_update
     db.commit()
-    db.refresh(db_order)
-    return db_order
+    return _load_order(db, db_order.id)
 
 
 # === 4. TOKEN ENDPOINTS ===
