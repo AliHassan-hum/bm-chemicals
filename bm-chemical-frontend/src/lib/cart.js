@@ -1,7 +1,7 @@
 // src/lib/cart.js
 // Cart localStorage mein rehta hai: [{ product_id, quantity }]
 const KEY = "bm_cart";
-const EVENT = "bm-cart-change";
+const EVENT = "cart-updated";
 
 function read() {
   if (typeof window === "undefined") return [];

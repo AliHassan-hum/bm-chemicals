@@ -29,7 +29,7 @@ export default function Checkout() {
   const handlePlaceOrder = async () => {
     const token = localStorage.getItem("token");
     if (!token) {
-      router.push("/login");
+      router.push("/login?next=/checkout");
       return;
     }
     setPlacing(true);
@@ -46,7 +46,8 @@ export default function Checkout() {
       const data = await res.json().catch(() => ({}));
 
       if (res.status === 401) {
-        setError("Session expire ho gaya. Please dobara login karein.");
+       localStorage.removeItem("token");
+setError("Session expire ho gaya. Please dobara login karein.");
         return;
       }
       if (!res.ok) {
@@ -149,7 +150,7 @@ export default function Checkout() {
                 <div className="mt-4 bg-red-50 border border-red-200 text-red-700 text-xs p-3 rounded-lg">
                   {error || loadError}{" "}
                   {(error || "").includes("login") && (
-                    <Link href="/login" className="font-semibold underline">Login</Link>
+                    <Link href="/login?next=/checkout" className="font-semibold underline">Login</Link>
                   )}
                 </div>
               )}
