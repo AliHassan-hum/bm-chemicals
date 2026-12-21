@@ -35,13 +35,18 @@ export function getCartCount() {
   return read().reduce((n, l) => n + l.quantity, 0);
 }
 
-export function addToCart(productId, quantity = 1) {
+export function addToCart(productId, quantity = 1, maxStock) {
   const id = Number(productId);
   const qty = Math.max(1, Math.floor(Number(quantity) || 1));
   const lines = read();
   const found = lines.find((l) => l.product_id === id);
-  if (found) found.quantity += qty;
-  else lines.push({ product_id: id, quantity: qty });
+  const cap =
+    maxStock === undefined || maxStock === null || !Number.isFinite(Number(maxStock))
+      ? Infinity
+      : Math.floor(Number(maxStock));
+  if (cap <= 0) return;
+  if (found) found.quantity = Math.min(found.quantity + qty, cap);
+  else lines.push({ product_id: id, quantity: Math.min(qty, cap) });
   write(lines);
 }
 
